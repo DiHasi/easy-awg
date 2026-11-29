@@ -35,8 +35,10 @@ public static class ProcessRunner
             process.StandardInput.Close();
         }
 
-        var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        using var output = process.StandardOutput;
+        using var error = process.StandardError;
+        var outputTask = output.ReadToEndAsync(cancellationToken);
+        var errorTask = error.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         return new ProcessResult(process.ExitCode, await outputTask, await errorTask);
     }
