@@ -126,16 +126,28 @@ priority number (set per node under **Failover settings**), and finally the one 
 that two otherwise equal nodes are not picked between at random. A node still below the fleet's
 identity revision is refused outright rather than merely ranked low: it answers with the previous
 key pair, so no config issued since the rotation can handshake with it. It then waits
-`AWG_FAILOVER_COOLDOWN_MINUTES` before it will switch again, and it never switches back on its own.
-The switch is the very same call as the **Make active** button, so it does not touch the fleet
-revision either.
+`AWG_FAILOVER_COOLDOWN_MINUTES` after any switch, including **Make active**. Both ways of moving
+the record use the same DNS service and leave the fleet revision unchanged.
+
+**Automatic failback** is a separate switch on the same card and is off by default. With automatic
+failover armed, it can move the record from a healthy active node to one with a strictly lower
+priority number. The preferred node must allow automatic switching, have an address, be fully
+in sync and pass five minutes of health checks with fresh evidence during that window. With any
+non-revoked probe enrolled, a fresh successful traffic check through the tunnel is required.
+Handshake-only checks do not qualify. With no probes enrolled or all probes revoked, fresh agent
+reports suffice. The cooldown also applies after a manual
+switch. Turning automatic failover off pauses failback and keeps its setting.
+
+DNS changes affect the next connection. Existing tunnels stay on the node they already use,
+and clients keep their existing configurations.
 
 With failover left manual the panel still watches: it tells you when a node is blocked or down, and
 when a switch is due, and leaves the button to you.
 
 Notifications go to a webhook (`AWG_NOTIFY_WEBHOOK_URL`, a JSON POST) and/or Telegram
 (`AWG_NOTIFY_TELEGRAM_BOT_TOKEN` and `AWG_NOTIFY_TELEGRAM_CHAT_ID`): nodes becoming blocked, down,
-silent or recovering, switches, and a failover that is stuck or refused. **Test** sends one.
+silent or recovering, switches (including failback), and a failover that is stuck or refused.
+**Test** sends one.
 
 ## Every entry and exit address
 

@@ -309,14 +309,14 @@ public sealed class PanelSnapshotRepository(Database database)
                                endpoint_host, obfuscation_json, revision, active_node_id,
                                active_node_set_at, failover_mode, identity_revision,
                                identity_rotated_at, panel_term, active_panel_id,
-                               panel_promoted_at, panel_failover_mode, created_at, updated_at)
+                               panel_promoted_at, panel_failover_mode, created_at, updated_at, auto_failback)
             VALUES (1, $generation, $serverPrivate, $serverPublic,
                     $signingPrivate, $signingPublic, $signingKeyId,
                     $subnet, $listenPort, $allowedIps, $dns, $tunnelMtu,
                     $endpointHost, $obfuscation, $revision, $activeNodeId,
                     $activeNodeSetAt, $failoverMode, $identityRevision,
                     $identityRotatedAt, $panelTerm, $activePanelId,
-                    $panelPromotedAt, $panelFailoverMode, $createdAt, $updatedAt)
+                    $panelPromotedAt, $panelFailoverMode, $createdAt, $updatedAt, $autoFailback)
             ON CONFLICT (id) DO UPDATE SET
                 generation = excluded.generation,
                 server_private_key = excluded.server_private_key,
@@ -335,6 +335,7 @@ public sealed class PanelSnapshotRepository(Database database)
                 active_node_id = excluded.active_node_id,
                 active_node_set_at = excluded.active_node_set_at,
                 failover_mode = excluded.failover_mode,
+                auto_failback = excluded.auto_failback,
                 identity_revision = excluded.identity_revision,
                 identity_rotated_at = excluded.identity_rotated_at,
                 panel_term = excluded.panel_term,
@@ -361,6 +362,7 @@ public sealed class PanelSnapshotRepository(Database database)
             ("$activeNodeId", fleet.ActiveNodeId),
             ("$activeNodeSetAt", fleet.ActiveNodeSetAt.ToStorage()),
             ("$failoverMode", fleet.FailoverMode),
+            ("$autoFailback", fleet.AutoFailback),
             ("$identityRevision", fleet.IdentityRevision),
             ("$identityRotatedAt", fleet.IdentityRotatedAt.ToStorage()),
             ("$panelTerm", fleet.PanelTerm),
@@ -759,7 +761,8 @@ public sealed class PanelSnapshotRepository(Database database)
             reader.GetTimestampOrNull("panel_promoted_at"),
             reader.GetString("panel_failover_mode"),
             reader.GetTimestamp("created_at"),
-            reader.GetTimestamp("updated_at"));
+            reader.GetTimestamp("updated_at"),
+            reader.GetBoolean("auto_failback"));
     }
 
     private static IEnumerable<T> Query<T>(

@@ -416,10 +416,11 @@ export type NodePeer = {
 
 export type NodeHealth = 'healthy' | 'blocked' | 'down' | 'silent' | 'unknown' | 'revoked'
 
-export type FailoverAction = 'none' | 'wait' | 'hold' | 'stuck' | 'switch' | 'recommend' | 'failed'
+export type FailoverAction = 'none' | 'wait' | 'stabilizing' | 'hold' | 'stuck' | 'switch' | 'recommend' | 'failed'
 
 export type FailoverStatus = {
   mode: 'manual' | 'automatic'
+  autoFailback: boolean
   provider: string
   providerConfigured: boolean
   checkIntervalSeconds: number

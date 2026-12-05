@@ -39,7 +39,7 @@ async function save() {
 <template>
   <UModal
     :title="`Failover · ${node.name}`"
-    description="How automatic failover treats this node when the active one fails. Switching by hand ignores both."
+    description="How automatic failover and failback choose this node. Manual switches ignore these preferences."
     @update:open="(open: boolean) => !open && emit('close', false)"
   >
     <template #body>
@@ -51,7 +51,7 @@ async function save() {
         />
         <UFormField
           label="Priority"
-          description="Lower is tried first among healthy nodes. A node that is in sync, and one probes can reach, still wins over priority."
+          description="Lower numbers are preferred. Emergency failover weighs sync and probe reachability first. Automatic failback requires a lower number than the active node."
         >
           <UInputNumber
             v-model="priority"

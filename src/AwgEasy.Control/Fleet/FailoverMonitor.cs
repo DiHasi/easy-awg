@@ -10,8 +10,7 @@ public sealed record FailoverRound(
 /// <summary>
 /// Phase 2: the judgement the operator used to supply. Every check interval it assesses each node,
 /// asks <see cref="FailoverPolicy"/> whether the record should move, and - when automatic failover
-/// is armed - moves it through <see cref="DnsFailoverService.ActivateAsync"/>, the very call the
-/// "Make active" button makes. Nothing about switching itself changed; only who decides.
+/// is armed - moves it through the same DNS service the "Make active" button uses.
 ///
 /// In manual mode it still watches: a node that gets blocked, or an active node that a standby
 /// could replace, is worth a notification even when nobody has handed the panel the wheel.
@@ -24,6 +23,7 @@ public sealed class FailoverMonitor(
     AvailabilityRepository availability,
     FleetService fleet,
     PanelContext panel,
+    TimeProvider clock,
     ControlOptions options,
     Notifier notifier,
     EventLog events,
@@ -33,6 +33,8 @@ public sealed class FailoverMonitor(
     public const string Actor = "automatic failover";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly FailbackTracker _failback = new();
+    private (string? NodeId, DateTimeOffset? SetAt, long PanelTerm, long IdentityRevision)? _failbackContext;
 
     // What each node looked like last round, so only changes are reported. Null until the first
     // round, which records the fleet as it finds it: a panel restart is not news.
@@ -46,6 +48,28 @@ public sealed class FailoverMonitor(
 
     public IReadOnlyDictionary<string, NodeAssessment> Assess(IReadOnlyList<NodeRecord> fleetNodes, DateTimeOffset now)
         => NodeHealthEvaluator.AssessAll(fleetNodes, probes.Observations(), now, options.Failover);
+
+    public async Task UpdateSettingsAsync(string? mode, bool? autoFailback, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var before = fleetRepository.FindFailoverSettings();
+            fleetRepository.SetFailoverSettings(mode, autoFailback, clock.GetUtcNow());
+            if (before != (mode ?? before.Mode, autoFailback ?? before.AutoFailback))
+            {
+                _failback.Reset();
+                if (LastRound?.Decision.IsFailback == true)
+                {
+                    LastRound = null;
+                }
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -79,17 +103,19 @@ public sealed class FailoverMonitor(
             // acting on that would mean two panels pointing one record at two nodes. It is the
             // same reason address allocation belongs to one panel: a decision the fleet follows
             // has exactly one place it is made.
-            if (!panel.IsActive)
+            var panelState = panel.State;
+            if (!panelState.IsActive)
             {
+                _failback.Reset();
                 var standby = new FailoverDecision(
                     FailoverAction.None,
                     "This panel is a standby, so it does not decide where clients go.");
 
-                LastRound = new FailoverRound(DateTimeOffset.UtcNow, fleetRepository.FindFailoverMode(), standby, new Dictionary<string, NodeAssessment>(StringComparer.Ordinal));
+                LastRound = new FailoverRound(clock.GetUtcNow(), fleetRepository.FindFailoverMode(), standby, new Dictionary<string, NodeAssessment>(StringComparer.Ordinal));
                 return LastRound;
             }
 
-            var now = DateTimeOffset.UtcNow;
+            var now = clock.GetUtcNow();
             var fleetNodes = nodes.List();
             var health = Assess(fleetNodes, now);
             var current = fleet.Current;
@@ -111,7 +137,7 @@ public sealed class FailoverMonitor(
             await ReportTransitionsAsync(fleetNodes, health, settling, now, cancellationToken);
 
             var (activeNodeId, activeSince) = fleetRepository.FindActiveNode();
-            var mode = fleetRepository.FindFailoverMode();
+            var (mode, autoFailback) = fleetRepository.FindFailoverSettings();
 
             var decision = FailoverPolicy.Decide(
                 activeNodeId,
@@ -124,10 +150,63 @@ public sealed class FailoverMonitor(
                 now,
                 options.Failover);
 
-            decision = await ActAsync(decision, mode, fleetNodes, cancellationToken);
+            var active = fleetNodes.FirstOrDefault(node => node.Id == activeNodeId);
+            var context = (activeNodeId, activeSince, panelState.PromotedTerm, current.IdentityRevision);
+            if (_failbackContext != context)
+            {
+                _failback.Reset();
+                _failbackContext = context;
+            }
+
+            using var scope = scopes.CreateScope();
+            if (autoFailback && mode == FailoverModes.Automatic && !settling
+                && active is not null && health[active.Id].State == NodeHealthStates.Healthy
+                && scope.ServiceProvider.GetRequiredService<IDnsRecordUpdater>().IsConfigured)
+            {
+                decision = _failback.Evaluate(active, activeSince, fleetNodes, health, current,
+                    probes.HasActiveProbes(), now, options.Failover) ?? decision;
+            }
+            else
+            {
+                _failback.Reset();
+            }
+
+            decision = await ActAsync(decision, mode, fleetNodes, scope.ServiceProvider, CanActivate, cancellationToken);
 
             LastRound = new FailoverRound(now, mode, decision, health);
             return LastRound;
+
+            bool CanActivate(NodeRecord target)
+            {
+                var latestPanel = panel.State;
+                var latestSettings = fleetRepository.FindFailoverSettings();
+                if (!latestPanel.IsActive || latestPanel.PromotedTerm != panelState.PromotedTerm
+                    || fleetRepository.FindActiveNode() != (activeNodeId, activeSince)
+                    || latestSettings.Mode != FailoverModes.Automatic)
+                {
+                    return false;
+                }
+
+                if (!decision.IsFailback)
+                {
+                    return true;
+                }
+
+                var latestActive = activeNodeId is null ? null : nodes.Find(activeNodeId);
+                var latestFleet = fleet.Current;
+                var checkedAt = clock.GetUtcNow();
+                if (!latestSettings.AutoFailback || latestActive is null
+                    || latestFleet.IdentityRevision != current.IdentityRevision
+                    || RotationSettling.IsSettling(latestFleet.IdentityRotatedAt, checkedAt, options.Failover))
+                {
+                    return false;
+                }
+
+                var latestHealth = Assess([latestActive, target], checkedAt);
+                return latestHealth[latestActive.Id].State == NodeHealthStates.Healthy
+                    && _failback.CanActivate(target, latestActive, latestHealth, latestFleet,
+                        probes.HasActiveProbes(), checkedAt, options.Failover);
+            }
         }
         finally
         {
@@ -139,6 +218,8 @@ public sealed class FailoverMonitor(
         FailoverDecision decision,
         string mode,
         IReadOnlyList<NodeRecord> fleetNodes,
+        IServiceProvider services,
+        Func<NodeRecord, bool> canActivate,
         CancellationToken cancellationToken)
     {
         switch (decision.Action)
@@ -157,9 +238,9 @@ public sealed class FailoverMonitor(
 
             case FailoverAction.Switch:
             {
-                using var scope = scopes.CreateScope();
-                var failover = scope.ServiceProvider.GetRequiredService<DnsFailoverService>();
-                var (_, error) = await failover.ActivateAsync(decision.TargetNodeId!, Actor, cancellationToken);
+                var failover = services.GetRequiredService<DnsFailoverService>();
+                var (activated, error) = await failover.ActivateAutomaticallyAsync(
+                    decision.TargetNodeId!, Actor, canActivate, cancellationToken);
 
                 if (error is not null)
                 {
@@ -176,10 +257,17 @@ public sealed class FailoverMonitor(
                     return refused;
                 }
 
-                logger.LogWarning("Automatic failover: {Message}", decision.Message);
-                events.Record("failover.switched", decision.Message, actor: Actor, nodeId: decision.TargetNodeId);
+                if (!activated)
+                {
+                    return decision with { Action = FailoverAction.None, Message = "Switch conditions changed. The panel will check again." };
+                }
+
+                var kind = decision.IsFailback ? "failover.returned" : "failover.switched";
+                var title = decision.IsFailback ? "Failback: returned to a higher-priority node" : "Failover: clients moved";
+                logger.LogWarning("Automatic DNS switch: {Message}", decision.Message);
+                events.Record(kind, decision.Message, actor: Actor, nodeId: decision.TargetNodeId);
                 _lastAlert = null;
-                await SendAsync(new Notification("failover.switched", "Failover: clients moved", decision.Message, decision.TargetNodeId, DateTimeOffset.UtcNow), cancellationToken);
+                await SendAsync(new Notification(kind, title, decision.Message, decision.TargetNodeId, clock.GetUtcNow()), cancellationToken);
                 return decision;
             }
 

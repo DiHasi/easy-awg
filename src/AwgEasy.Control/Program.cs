@@ -146,6 +146,8 @@ builder.Services.AddSingleton<IPanelWitness, HttpPanelWitness>();
 builder.Services.AddSingleton<LegacyStateImporter>();
 // Scoped, not a singleton: the Cloudflare updater is a typed HttpClient, and holding one for the
 // life of the process would pin its handler - and with it the resolved address of the API - forever.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<DnsActivationGate>();
 builder.Services.AddScoped<DnsFailoverService>();
 builder.Services.AddSingleton<IHostAddressResolver, SystemHostAddressResolver>();
 

@@ -468,11 +468,13 @@ strictly after it.
 
 **Automatic failover is reluctant by design.** It is off until armed, cannot be armed without a
 DNS provider, and runs the provider's `CheckAsync` before it is armed. It waits out the grace
-period, respects the cooldown after any switch, only picks a node that is healthy right now, and
-never switches back on its own. Every switch goes through `DnsFailoverService.ActivateAsync`, so
-the invariants of the manual switch - no revision bump, active only once the provider confirmed -
-hold for it unchanged. The clock that decides staleness is the panel's: status reports and probe
-results are stamped on arrival, so a node with a clock running ahead cannot look fresh.
+period, respects the cooldown after any switch and only picks a node that is healthy right now.
+The separate failback switch allows return to a strictly higher-priority node after five minutes
+of stable health, with current tunnel evidence whenever a non-revoked probe is enrolled. Every
+switch goes through `DnsFailoverService`, so automatic switches preserve the fleet revision and
+record the active node only after the DNS provider confirms. The clock that decides staleness is
+the panel's: status reports and probe results are stamped on arrival, so a node with a clock
+running ahead cannot look fresh.
 
 **Grouping peers is the panel's own bookkeeping.** A group is one person; the peers in it are the
 devices that person holds. `client_groups`, `clients.group_id` and `clients.sort_order` never

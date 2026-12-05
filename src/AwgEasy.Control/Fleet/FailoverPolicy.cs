@@ -21,6 +21,8 @@ public enum FailoverAction
 
     /// <summary>The active node is failing, but not for long enough yet.</summary>
     Wait,
+    /// <summary>A preferred node is healthy and still proving it can sustain traffic.</summary>
+    Stabilizing,
 
     /// <summary>The active node has failed long enough, but the last switch was too recent.</summary>
     Hold,
@@ -38,18 +40,20 @@ public enum FailoverAction
     Failed
 }
 
-public sealed record FailoverDecision(FailoverAction Action, string Message, string? ActiveNodeId = null, string? TargetNodeId = null);
+public sealed record FailoverDecision(
+    FailoverAction Action,
+    string Message,
+    string? ActiveNodeId = null,
+    string? TargetNodeId = null,
+    bool IsFailback = false);
 
 /// <summary>
 /// Whether the record should move, and where. Pure: the fleet, its health and the clock come in,
 /// a decision comes out, so the whole judgement can be tested without a panel or a network.
 ///
-/// It is deliberately reluctant. A switch reconnects every client, and moving traffic onto a node
-/// that is no better than the one it left is worse than staying put - so the active node has to
-/// be failing for the whole grace period, a switch has to be outside the cooldown of the last one,
-/// and the target has to be healthy right now. It never switches back on its own either: a node
-/// that recovers is a standby like any other, and flapping between two half-working nodes is
-/// the failure mode this is built to avoid.
+/// A switch changes where clients connect next. The active node has to be failing for the whole
+/// grace period, the cooldown must have elapsed, and the target has to be healthy right now.
+/// Priority-based return is evaluated separately while the active node is healthy.
 /// </summary>
 public static class FailoverPolicy
 {

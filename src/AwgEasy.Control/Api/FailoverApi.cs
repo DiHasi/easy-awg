@@ -26,12 +26,13 @@ public static class FailoverApi
             CancellationToken cancellationToken) =>
         {
             var mode = request.Mode?.Trim().ToLowerInvariant();
-            if (!FailoverModes.IsKnown(mode))
+            if ((mode is not null && !FailoverModes.IsKnown(mode)) || (mode is null && request.AutoFailback is null))
             {
                 return Results.BadRequest(new ApiError("failover_mode_invalid", "Mode must be 'manual' or 'automatic'."));
             }
 
-            if (mode == FailoverModes.Automatic)
+            if (mode == FailoverModes.Automatic
+                || (mode is null && request.AutoFailback == true && fleet.FindFailoverMode() == FailoverModes.Automatic))
             {
                 // Automatic failover with nobody to edit the record would only ever mark a node
                 // active that clients are not sent to - the one lie the active flag must not tell.
@@ -51,13 +52,23 @@ public static class FailoverApi
                 }
             }
 
-            fleet.SetFailoverMode(mode!, DateTimeOffset.UtcNow);
-            events.Record(
-                "failover.mode",
-                mode == FailoverModes.Automatic
-                    ? $"Automatic failover armed: the panel moves {failover.RecordName} once the active node has failed for {FailoverPolicy.Describe(options.Failover.Grace)}."
-                    : "Automatic failover disarmed: switching is manual.",
-                actor: context.User.Identity?.Name);
+            await monitor.UpdateSettingsAsync(mode, request.AutoFailback, cancellationToken);
+            if (mode is not null)
+            {
+                events.Record(
+                    "failover.mode",
+                    mode == FailoverModes.Automatic
+                        ? $"Automatic failover armed: the panel moves {failover.RecordName} once the active node has failed for {FailoverPolicy.Describe(options.Failover.Grace)}."
+                        : "Automatic failover disarmed: switching is manual.",
+                    actor: context.User.Identity?.Name);
+            }
+
+            if (request.AutoFailback is { } autoFailback)
+            {
+                events.Record("failover.failback_setting",
+                    autoFailback ? "Automatic failback enabled." : "Automatic failback disabled.",
+                    actor: context.User.Identity?.Name);
+            }
 
             return Results.Ok(Describe(fleet, monitor, updater, notifier, options));
         });
@@ -108,9 +119,10 @@ public static class FailoverApi
     {
         var round = monitor.LastRound;
         var settings = options.Failover;
+        var (mode, autoFailback) = fleet.FindFailoverSettings();
 
         return new FailoverStatusResponse(
-            fleet.FindFailoverMode(),
+            mode,
             updater.ProviderName,
             updater.IsConfigured,
             Seconds(settings.CheckInterval),
@@ -123,7 +135,8 @@ public static class FailoverApi
             round?.Decision.Action.ToString().ToLowerInvariant(),
             round?.Decision.Message,
             round?.Decision.ActiveNodeId,
-            round?.Decision.TargetNodeId);
+            round?.Decision.TargetNodeId,
+            autoFailback);
     }
 
     private static int Seconds(TimeSpan span) => (int)span.TotalSeconds;

@@ -61,6 +61,7 @@ public sealed class Database(ControlOptions options, ILogger<Database> logger)
         // Automatic failover. Off until an operator arms it: a panel that starts moving DNS on its
         // own after an upgrade would be a surprise nobody asked for.
         EnsureColumn(connection, "fleet", "failover_mode", "TEXT NOT NULL DEFAULT 'manual'");
+        EnsureColumn(connection, "fleet", "auto_failback", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "nodes", "last_up_at", "TEXT NULL");
         EnsureColumn(connection, "nodes", "failover_priority", "INTEGER NOT NULL DEFAULT 100");
         EnsureColumn(connection, "nodes", "auto_failover", "INTEGER NOT NULL DEFAULT 1");
@@ -295,6 +296,7 @@ public sealed class Database(ControlOptions options, ILogger<Database> logger)
             active_node_id       TEXT    NULL,
             active_node_set_at   TEXT    NULL,
             failover_mode        TEXT    NOT NULL DEFAULT 'manual',
+            auto_failback        INTEGER NOT NULL DEFAULT 0,
             tunnel_mtu           INTEGER NOT NULL DEFAULT 1280,
             -- The revision at which the identity last changed, and when. A node whose
             -- applied_revision is below this is running the previous key pair, the previous

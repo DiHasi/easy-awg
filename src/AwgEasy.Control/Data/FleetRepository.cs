@@ -129,19 +129,31 @@ public sealed class FleetRepository(Database database)
         command.ExecuteNonQuery();
     }
 
-    public string FindFailoverMode()
+    public string FindFailoverMode() => FindFailoverSettings().Mode;
+
+    public (string Mode, bool AutoFailback) FindFailoverSettings()
     {
         using var connection = database.Open();
-        using var command = connection.Sql("SELECT failover_mode FROM fleet WHERE id = 1");
-        return command.ExecuteScalar() as string ?? FailoverModes.Manual;
+        using var command = connection.Sql("SELECT failover_mode, auto_failback FROM fleet WHERE id = 1");
+        using var reader = command.ExecuteReader();
+        return reader.Read()
+            ? (reader.GetString("failover_mode"), reader.GetBoolean("auto_failback"))
+            : (FailoverModes.Manual, false);
     }
 
-    public void SetFailoverMode(string mode, DateTimeOffset now)
+    public void SetFailoverSettings(string? mode, bool? autoFailback, DateTimeOffset now)
     {
         using var connection = database.Open();
         using var command = connection.Sql(
-            "UPDATE fleet SET failover_mode = $mode, updated_at = $now WHERE id = 1",
+            """
+            UPDATE fleet
+               SET failover_mode = COALESCE($mode, failover_mode),
+                   auto_failback = COALESCE($autoFailback, auto_failback),
+                   updated_at = $now
+             WHERE id = 1
+            """,
             ("$mode", mode),
+            ("$autoFailback", autoFailback),
             ("$now", now.ToStorage()));
 
         command.ExecuteNonQuery();

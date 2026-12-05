@@ -314,7 +314,7 @@ public static class NodeApi
             return Results.NoContent();
         });
 
-        admin.MapDelete("/nodes/{id}", (
+        admin.MapDelete("/nodes/{id}", async Task<IResult> (
             string id,
             NodeRepository nodes,
             ProbeRepository probes,
@@ -336,7 +336,7 @@ public static class NodeApi
 
             // The DNS record may still point here - the panel cannot unpoint it on the operator's
             // behalf - but it must stop claiming a node it has forgotten is the active one.
-            failover.ForgetIfActive(id);
+            await failover.ForgetIfActiveAsync(id);
 
             events.Record("node.deleted", "Node removed from the fleet.", actor: context.User.Identity?.Name, nodeId: id);
             return Results.NoContent();

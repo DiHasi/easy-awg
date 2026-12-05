@@ -346,10 +346,12 @@ public sealed record UpdateNodeFailoverRequest(int Priority, bool AutoFailover);
 /// </summary>
 public sealed record UpdateNodeEgressRequest(string? DefaultAddress, EgressLabel[]? Labels);
 
+/// <summary>Node failover settings and the latest evaluation.</summary>
 /// <param name="Mode">One of <see cref="FailoverModes"/>.</param>
 /// <param name="NotificationChannels">Where notifications go; empty when none is configured.</param>
 /// <param name="EvaluatedAt">When the monitor last looked at the fleet. Null until its first round.</param>
-/// <param name="Action">What that round decided: none, wait, hold, stuck, switch, recommend or failed.</param>
+/// <param name="Action">What that round decided: none, wait, stabilizing, hold, stuck, switch, recommend or failed.</param>
+/// <param name="AutoFailback">Whether priority-based return is enabled when automatic failover is armed.</param>
 public sealed record FailoverStatusResponse(
     string Mode,
     string Provider,
@@ -364,9 +366,11 @@ public sealed record FailoverStatusResponse(
     string? Action,
     string? Message,
     string? ActiveNodeId,
-    string? TargetNodeId);
+    string? TargetNodeId,
+    bool AutoFailback);
 
-public sealed record UpdateFailoverRequest(string Mode);
+/// <summary>Updates the supplied node failover settings. Omitted values keep their current setting.</summary>
+public sealed record UpdateFailoverRequest(string? Mode = null, bool? AutoFailback = null);
 
 public sealed record CreateProbeRequest(string Name);
 

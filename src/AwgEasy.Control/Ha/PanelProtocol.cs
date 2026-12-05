@@ -170,7 +170,8 @@ public sealed record PanelFleetState(
     DateTimeOffset? PanelPromotedAt,
     string PanelFailoverMode,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool AutoFailback = false);
 
 public sealed record PanelPeerRow(
     string Id,

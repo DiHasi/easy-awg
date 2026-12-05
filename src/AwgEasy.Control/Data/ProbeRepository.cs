@@ -11,6 +11,13 @@ public sealed class ProbeRepository(Database database, FleetRepository fleet, Co
         return Read(connection, "SELECT * FROM probes ORDER BY enrolled_at");
     }
 
+    public bool HasActiveProbes()
+    {
+        using var connection = database.Open();
+        using var command = connection.Sql("SELECT EXISTS (SELECT 1 FROM probes WHERE revoked = 0)");
+        return (long)command.ExecuteScalar()! != 0;
+    }
+
     public ProbeRecord? Find(string id)
     {
         using var connection = database.Open();

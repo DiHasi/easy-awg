@@ -151,6 +151,10 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
 
     public RecordingNotificationChannel Notifications { get; } = new();
 
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    internal TimeSpan FailoverCooldown { get; init; }
+
     private readonly string _databasePath = Path.Combine(
         Path.GetTempPath(),
         "awg-tests",
@@ -184,7 +188,7 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
                 Failover: new FailoverOptions(
                     CheckInterval: TimeSpan.FromHours(1),
                     Grace: TimeSpan.Zero,
-                    Cooldown: TimeSpan.Zero,
+                    Cooldown: FailoverCooldown,
                     AgentStaleAfter: TimeSpan.FromMinutes(5),
                     ProbeStaleAfter: TimeSpan.FromMinutes(5),
                     ProbeInterval: TimeSpan.FromSeconds(60),
@@ -200,6 +204,9 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
                 Panel: _panel));
 
             services.AddSingleton<INotificationChannel>(Notifications);
+
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton(Clock);
 
             services.RemoveAll<IAwgKeyGenerator>();
             services.AddSingleton<IAwgKeyGenerator, FakeKeyGenerator>();

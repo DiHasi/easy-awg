@@ -12,7 +12,7 @@ const confirm = useConfirm()
 const { nodes, refresh } = useFleetState()
 
 const status = ref<FailoverStatus | null>(null)
-const busy = ref<'mode' | 'evaluate' | 'test' | null>(null)
+const busy = ref<'mode' | 'failback' | 'evaluate' | 'test' | null>(null)
 
 async function load() {
   try {
@@ -30,6 +30,7 @@ const armed = computed(() => status.value?.mode === 'automatic')
 const verdicts: Record<FailoverAction, { word: string, tone: Tone, icon: string }> = {
   none: { word: 'Nothing to do', tone: 'success', icon: 'i-lucide-check' },
   wait: { word: 'Waiting out a failure', tone: 'warning', icon: 'i-lucide-hourglass' },
+  stabilizing: { word: 'Checking stability', tone: 'warning', icon: 'i-lucide-hourglass' },
   hold: { word: 'Holding after a switch', tone: 'warning', icon: 'i-lucide-pause' },
   stuck: { word: 'No node can take over', tone: 'error', icon: 'i-lucide-octagon-alert' },
   switch: { word: 'Switched', tone: 'success', icon: 'i-lucide-arrow-right-left' },
@@ -54,7 +55,7 @@ async function setMode(automatic: boolean) {
   if (automatic) {
     const confirmed = await confirm({
       title: 'Arm automatic failover?',
-      description: `Once the active node has been blocked, down or silent for ${duration(current.graceSeconds)}, the panel moves the record to the healthiest standby on its own. It never switches back by itself.`,
+      description: `Once the active node has been blocked, down or silent for ${duration(current.graceSeconds)}, the panel moves the record to a healthy standby. Automatic failback uses the saved setting below.`,
       confirmLabel: 'Arm'
     })
     if (!confirmed) {
@@ -73,6 +74,17 @@ async function setMode(automatic: boolean) {
     })
   } catch (error) {
     toast.add({ title: 'Could not change failover', description: describeError(error, ''), color: 'error', icon: 'i-lucide-circle-alert' })
+  } finally {
+    busy.value = null
+  }
+}
+
+async function setFailback(autoFailback: boolean) {
+  busy.value = 'failback'
+  try {
+    status.value = await api.put<FailoverStatus>('/failover', { autoFailback })
+  } catch (error) {
+    toast.add({ title: 'Could not change automatic failback', description: describeError(error, ''), color: 'error', icon: 'i-lucide-circle-alert' })
   } finally {
     busy.value = null
   }
@@ -115,13 +127,14 @@ async function testNotification() {
         color="neutral"
         variant="outline"
         :loading="busy === 'evaluate'"
+        :disabled="busy !== null"
         @click="evaluate"
       >
         Check now
       </UButton>
       <USwitch
         :model-value="armed"
-        :disabled="!status || busy === 'mode' || (!status.providerConfigured && !armed)"
+        :disabled="!status || busy !== null || (!status.providerConfigured && !armed)"
         :loading="busy === 'mode'"
         :label="armed ? 'Armed' : 'Off'"
         @update:model-value="setMode"
@@ -136,6 +149,16 @@ async function testNotification() {
     </p>
 
     <template v-else>
+      <USwitch
+        class="mb-4"
+        :model-value="status.autoFailback"
+        :disabled="busy !== null || (!status.autoFailback && (!armed || !status.providerConfigured))"
+        :loading="busy === 'failback'"
+        label="Automatic failback"
+        description="With automatic failover armed, move the DNS record to a higher-priority node after five minutes of stable health and the switch cooldown."
+        @update:model-value="setFailback"
+      />
+
       <div
         v-if="verdict"
         class="flex items-start gap-3 rounded-lg border border-default p-3"
@@ -201,6 +224,7 @@ async function testNotification() {
               color="neutral"
               variant="outline"
               :loading="busy === 'test'"
+              :disabled="busy !== null"
               @click="testNotification"
             >
               Test
