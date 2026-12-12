@@ -358,6 +358,12 @@ public sealed class FailoverMonitor(
             var assessment = health[node.Id];
             var previous = _states.GetValueOrDefault(node.Id);
 
+            // Keep the incident open until a check actually resolves it.
+            if (assessment.State == NodeHealthStates.Unknown && previous is not null && NodeHealthStates.IsFailing(previous))
+            {
+                continue;
+            }
+
             if (settling && assessment.IsFailing && previous != assessment.State)
             {
                 continue;

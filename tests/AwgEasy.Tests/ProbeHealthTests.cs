@@ -57,6 +57,33 @@ public sealed class ProbeHealthTests : FleetScenario, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Losing_the_probe_does_not_close_a_blocked_node_incident()
+    {
+        var clock = (ManualClock)Fixture.Clock;
+        using var admin = await AdminAsync();
+        var node = await NodeAsync(admin, "nl-test", "203.0.113.43");
+        var (client, probe) = await ProbeAsync(admin, "home");
+        await EvaluateAsync(admin);
+        clock.Now = DateTimeOffset.UtcNow.AddMinutes(-1);
+        (await ReportProbeAsync(client, probe, Result(node, ProbeOutcomes.Unreachable))).EnsureSuccessStatusCode();
+        await EvaluateAsync(admin);
+        Assert.Single(Fixture.Notifications.Sent, n => n.Kind == "node.blocked");
+
+        clock.Now = clock.Now.AddMinutes(6).AddSeconds(1);
+        await EvaluateAsync(admin);
+        Assert.Single(Fixture.Notifications.Sent, n => n.Kind == "probe.offline");
+        Assert.DoesNotContain(Fixture.Notifications.Sent, n => n.Kind == "node.recovered");
+
+        (await ReportProbeAsync(client, probe, Result(node, ProbeOutcomes.Error))).EnsureSuccessStatusCode();
+        await EvaluateAsync(admin);
+        Assert.DoesNotContain(Fixture.Notifications.Sent, n => n.Kind == "node.recovered");
+        (await ReportProbeAsync(client, probe, Result(node, ProbeOutcomes.Reachable))).EnsureSuccessStatusCode();
+        await EvaluateAsync(admin);
+        await EvaluateAsync(admin);
+        Assert.Single(Fixture.Notifications.Sent, n => n.Kind == "node.recovered");
+    }
+
+    [Fact]
     public async Task Failed_checks_still_prove_the_probe_is_reporting()
     {
         using var admin = await AdminAsync();

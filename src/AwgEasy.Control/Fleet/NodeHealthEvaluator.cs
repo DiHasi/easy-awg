@@ -23,7 +23,7 @@ public static class NodeHealthStates
     /// path between it and the panel; either way nothing vouches for it.</summary>
     public const string Silent = "silent";
 
-    /// <summary>Has not reported yet.</summary>
+    /// <summary>Waiting for a first report or confirmation after a failed probe check.</summary>
     public const string Unknown = "unknown";
 
     public const string Revoked = "revoked";
@@ -86,13 +86,13 @@ public static class NodeHealthEvaluator
 
         // Only current results about the address the node has now. A probe error says nothing
         // about the node, and a result about an old address says nothing about the new one.
-        var evidence = observations
+        var currentAddress = observations
             .Where(observation => observation.NodeId == node.Id
-                && observation.Outcome != ProbeOutcomes.Error
-                && now - observation.CheckedAt <= options.ProbeStaleAfter
                 && node.PublicIp is not null
                 && string.Equals(observation.Address, node.PublicIp, StringComparison.OrdinalIgnoreCase))
             .ToArray();
+        var evidence = currentAddress.Where(observation => observation.Outcome != ProbeOutcomes.Error
+            && now - observation.CheckedAt <= options.ProbeStaleAfter).ToArray();
 
         if (evidence.Length > 0)
         {
@@ -151,6 +151,14 @@ public static class NodeHealthEvaluator
 
         if (tunnelUp)
         {
+            // Expiry cannot prove recovery. An error also preserves the last failed check.
+            if (currentAddress.Any(result => result.Outcome == ProbeOutcomes.Unreachable || result.FailingSince is not null))
+            {
+                return new(node.Id, NodeHealthStates.Unknown,
+                    "The agent reports the tunnel up, but no fresh probe check confirms recovery after a failed check.",
+                    ProbeSource, currentAddress.Max(result => result.LastReachableAt), null, 0, 0);
+            }
+
             return new(
                 node.Id,
                 NodeHealthStates.Healthy,

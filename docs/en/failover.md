@@ -165,6 +165,10 @@ webhook. The first pass that sees fresh reports sends `probe.recovered`. This wo
 mode too. A continuing outage is announced once per active panel run, including at startup.
 Revoked probes are excluded. Probe silence alone does not trigger a DNS switch.
 
+If a failed check expires and the agent still reports the tunnel up, the node becomes
+`unknown`. The panel waits for at least one probe to pass traffic before sending
+`node.recovered`. A probe error also leaves the incident open.
+
 Prometheus exposes `awg_probe_online` for each non-revoked probe (1 online, 0 pending or offline).
 
 ## Every entry and exit address

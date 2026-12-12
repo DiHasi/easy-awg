@@ -185,14 +185,15 @@ public class NodeHealthEvaluatorTests
     }
 
     [Fact]
-    public void Ignores_results_that_are_too_old_to_mean_anything()
+    public void Expired_failure_proves_neither_recovery_nor_a_current_block()
     {
         var node = Fleet.Node("a");
 
         var health = Assess(node, Fleet.Probe(node, ProbeOutcomes.Unreachable, checkedAgo: TimeSpan.FromMinutes(30)));
 
-        Assert.Equal(NodeHealthStates.Healthy, health.State);
-        Assert.Equal(NodeHealthEvaluator.AgentSource, health.Source);
+        Assert.Equal(NodeHealthStates.Unknown, health.State);
+        Assert.False(health.IsFailing);
+        Assert.Equal(0, health.ProbesReporting);
     }
 
     // The node moved; reaching - or failing to reach - its old address says nothing about the new one.
