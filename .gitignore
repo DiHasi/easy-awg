@@ -53,6 +53,7 @@ frontend/.eslintcache
 !.env.control.example
 !.env.node.example
 !.env.probe.example
+!.env.notifier.example
 
 # Docker/local runtime state
 docker-compose.override.yml

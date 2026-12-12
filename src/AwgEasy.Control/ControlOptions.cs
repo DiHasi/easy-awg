@@ -59,6 +59,11 @@ public sealed record ControlOptions(
                 + "and it goes into every client config. Set it and restart.";
         }
 
+        if (Notifications.NotifierToken is { Length: < 32 })
+        {
+            return "AWG_NOTIFIER_TOKEN must contain at least 32 characters.";
+        }
+
         return PasskeyOrigin is not null && PasskeySite.Parse(PasskeyOrigin) is null
             ? "AWG_PASSKEY_ORIGIN must be an HTTPS origin with a DNS hostname and no path, query, or fragment."
             : Panel.Validate();
@@ -209,7 +214,8 @@ public sealed record FailoverOptions(
 public sealed record NotificationOptions(
     string? WebhookUrl,
     string? TelegramBotToken,
-    string? TelegramChatId)
+    string? TelegramChatId,
+    string? NotifierToken = null)
 {
     public bool TelegramConfigured
         => !string.IsNullOrWhiteSpace(TelegramBotToken) && !string.IsNullOrWhiteSpace(TelegramChatId);
@@ -218,7 +224,8 @@ public sealed record NotificationOptions(
         => new(
             value("AWG_NOTIFY_WEBHOOK_URL"),
             value("AWG_NOTIFY_TELEGRAM_BOT_TOKEN"),
-            value("AWG_NOTIFY_TELEGRAM_CHAT_ID"));
+            value("AWG_NOTIFY_TELEGRAM_CHAT_ID"),
+            value("AWG_NOTIFIER_TOKEN"));
 }
 
 /// <summary>

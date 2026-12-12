@@ -20,5 +20,7 @@ namespace AwgEasy.Node;
 [JsonSerializable(typeof(ProbeAssignment))]
 [JsonSerializable(typeof(ProbeReport))]
 [JsonSerializable(typeof(ProbeHealthResponse))]
+[JsonSerializable(typeof(NotifierMessage))]
+[JsonSerializable(typeof(TelegramResult))]
 [JsonSerializable(typeof(ApiError))]
 internal sealed partial class NodeJsonContext : JsonSerializerContext;

@@ -47,6 +47,7 @@
 | `AWG_PANEL_WITNESS_URLS` | What a standby fetches to check its own uplink, comma-separated; any answer counts. The only witness a panel has, so `none` refuses automatic promotion rather than granting it blind. Defaults to the probe check URLs. |
 | `AWG_PANEL_WITNESS_TIMEOUT_SECONDS` | How long each of those has to answer. Default 8. |
 | `AWG_PANEL_STREAM_BATCH` | History rows per pull while a standby catches up. Default 5000. |
+| `AWG_NOTIFIER_TOKEN` | Enables the [remote Telegram sender](notifier.md) queue. Share one random secret of at least 32 characters between Control and senders. |
 | `AWG_NOTIFY_WEBHOOK_URL` | Where to POST notifications as JSON. |
 | `AWG_NOTIFY_TELEGRAM_BOT_TOKEN`, `AWG_NOTIFY_TELEGRAM_CHAT_ID` | Telegram bot and chat for notifications. |
 
@@ -66,7 +67,7 @@
 | `AWG_PUBLIC_IP` | States the node's public address instead of discovering it. It does not affect which addresses the node reports as available for [egress](panel.md#nodes) - those are read off the interface. |
 | `AWG_PUBLIC_IP_URLS` | Echo services used to discover it, and the same services are asked once per egress address to find out what each one looks like from outside. Empty switches both off. |
 | `AWG_PUBLIC_IP_REFRESH_MINUTES` | How often a known address is checked again. Default 10. |
-| `AWG_ROLE` | `probe` runs the image as a probe instead of a node. Its state lives in `/etc/awg-probe`. |
+| `AWG_ROLE` | Defaults to `node`. Use `probe` for a probe with state in `/etc/awg-probe`, or `notifier` for notification delivery. |
 
 Obfuscation is **not** configured through environment variables. It is fleet-wide and lives in the
 panel under **Fleet**, so a change applies to every node at once.

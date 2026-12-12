@@ -1,0 +1,16 @@
+# Run on a host that can reach both Control and Telegram over HTTPS.
+services:
+  awg-notifier:
+    image: ${AWG_NODE_IMAGE:-dihasi/awg-node:latest}
+    container_name: awg-notifier
+    restart: unless-stopped
+    user: "1654:1654"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      AWG_ROLE: notifier
+      AWG_CONTROL_URL: "${AWG_CONTROL_URL:?Set the HTTPS panel URL}"
+      AWG_NOTIFIER_TOKEN: "${AWG_NOTIFIER_TOKEN:?Set the shared notifier token}"
+      AWG_NOTIFY_TELEGRAM_BOT_TOKEN: "${AWG_NOTIFY_TELEGRAM_BOT_TOKEN:?Set the Telegram bot token}"
+      AWG_NOTIFY_TELEGRAM_CHAT_ID: "${AWG_NOTIFY_TELEGRAM_CHAT_ID:?Set the Telegram chat ID}"
+      AWG_POLL_INTERVAL_SECONDS: "${AWG_POLL_INTERVAL_SECONDS:-5}"

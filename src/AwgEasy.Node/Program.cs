@@ -22,7 +22,6 @@ var options = NodeOptions.FromEnvironment();
 builder.WebHost.UseUrls(options.HealthUrl);
 
 builder.Services.AddSingleton(options);
-builder.Services.AddSingleton<AgentIdentityStore>();
 // Two minutes, matching the handler rotation IHttpClientFactory would have done if these clients
 // were not held by hosted services, and in the same ballpark as the TTL a failover record is
 // served with. It never interrupts a request in flight - it only stops a connection being reused
@@ -43,13 +42,31 @@ var agentConnectionLifetime = TimeSpan.FromMinutes(2);
 // afresh. The dangerous case is a panel that is up and has been superseded: it answers 503 over
 // a perfectly healthy socket, so nothing ever forces a new connection, and the node would sit
 // there re-applying its cached bundle while the fleet it belongs to is being served elsewhere.
-builder.Services.AddHttpClient<ControlPlaneClient>(client => client.Timeout = TimeSpan.FromSeconds(20))
-    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-    {
-        PooledConnectionLifetime = agentConnectionLifetime
-    });
+if (!options.IsNotifier)
+{
+    builder.Services.AddSingleton<AgentIdentityStore>();
+    builder.Services.AddHttpClient<ControlPlaneClient>(client => client.Timeout = TimeSpan.FromSeconds(20))
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = agentConnectionLifetime
+        });
+}
 
-if (options.IsProbe)
+if (options.IsNotifier)
+{
+    builder.Services.AddSingleton(NotifierSettings.FromEnvironment(options));
+    // Telegram puts its bot token in the URL. Keep request URIs out of factory logs.
+    builder.Services.AddHttpClient<NotificationDelivery>(client => client.Timeout = TimeSpan.FromSeconds(10))
+        .RemoveAllLoggers()
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            PooledConnectionLifetime = agentConnectionLifetime
+        });
+    builder.Services.AddHostedService<NotifierLoop>();
+}
+else if (options.IsProbe)
 {
     // A probe never receives a bundle and never touches awg0: none of the node's services are
     // registered, so nothing here can reach for the fleet configuration even by mistake.
@@ -89,7 +106,11 @@ var app = builder.Build();
 
 // The only endpoint the agent serves, bound to loopback by default: the node opens no
 // management surface to the internet.
-if (options.IsProbe)
+if (options.IsNotifier)
+{
+    app.MapGet("/health", () => TypedResults.NoContent());
+}
+else if (options.IsProbe)
 {
     app.MapGet("/health", (ProbeStatus status) => TypedResults.Ok(status.Snapshot()));
 }
@@ -98,13 +119,16 @@ else
     app.MapGet("/health", (NodeHealth health) => TypedResults.Ok(health.Snapshot()));
 }
 
-app.Logger.LogInformation(
-    "awg-node {Version} starting as {Role}. interface={Interface} state={State} control={Control}",
-    AgentVersion.Current,
-    options.Role,
-    options.InterfaceName,
-    options.StatePath,
-    options.ControlUrl ?? "<offline>");
+if (!options.IsNotifier)
+{
+    app.Logger.LogInformation(
+        "awg-node {Version} starting as {Role}. interface={Interface} state={State} control={Control}",
+        AgentVersion.Current,
+        options.Role,
+        options.InterfaceName,
+        options.StatePath,
+        options.ControlUrl ?? "<offline>");
+}
 
 app.Run();
 return 0;

@@ -92,6 +92,12 @@ public static class NotificationChannels
     {
         services.AddHttpClient(HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
 
+        services.AddSingleton<NotificationQueue>();
+        if (options.NotifierToken is not null)
+        {
+            services.AddSingleton<INotificationChannel>(provider => provider.GetRequiredService<NotificationQueue>());
+        }
+
         if (!string.IsNullOrWhiteSpace(options.WebhookUrl))
         {
             services.AddSingleton<INotificationChannel>(provider =>

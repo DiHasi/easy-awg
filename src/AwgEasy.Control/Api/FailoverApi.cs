@@ -93,7 +93,7 @@ public static class FailoverApi
             {
                 return Results.BadRequest(new ApiError(
                     "notifications_not_configured",
-                    "No notification channel is configured. Set AWG_NOTIFY_WEBHOOK_URL, or AWG_NOTIFY_TELEGRAM_BOT_TOKEN "
+                    "No notification channel is configured. Set AWG_NOTIFIER_TOKEN, AWG_NOTIFY_WEBHOOK_URL, or AWG_NOTIFY_TELEGRAM_BOT_TOKEN "
                     + "and AWG_NOTIFY_TELEGRAM_CHAT_ID, on the panel."));
             }
 

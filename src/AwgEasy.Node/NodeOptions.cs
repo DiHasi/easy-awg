@@ -6,7 +6,7 @@ namespace AwgEasy.Node;
 /// <param name="BundleFile">Optional local bundle, for bootstrap and for testing a node without a control plane.</param>
 /// <param name="PublicIpOverride">Stated instead of discovered. Reported verbatim, checks and all skipped.</param>
 /// <param name="PublicIpUrls">Plain-text echo services, tried in order. Empty switches discovery off.</param>
-/// <param name="Role">"node" serves the fleet; "probe" checks it from where clients are. Same binary, same image.</param>
+/// <param name="Role">"node" serves the fleet, "probe" checks it, "notifier" delivers alerts.</param>
 public sealed record NodeOptions(
     string? ControlUrl,
     string? EnrollmentToken,
@@ -24,6 +24,9 @@ public sealed record NodeOptions(
 {
     public const string NodeRole = "node";
     public const string ProbeRole = "probe";
+    public const string NotifierRole = "notifier";
+
+    public bool IsNotifier => Role == NotifierRole;
 
     public bool IsProbe => Role == ProbeRole;
 
@@ -53,7 +56,9 @@ public sealed record NodeOptions(
         // A probe keeps its identity and its throwaway interface apart from a node's, so the two
         // can run side by side on one host without one adopting the other's key or config. The
         // interface name is the config's file name: awg-quick derives one from the other.
-        var probe = string.Equals(Trimmed("AWG_ROLE"), ProbeRole, StringComparison.OrdinalIgnoreCase);
+        var role = Trimmed("AWG_ROLE")?.ToLowerInvariant() ?? NodeRole;
+        role = role is ProbeRole or NotifierRole ? role : NodeRole;
+        var probe = role == ProbeRole;
         var statePath = Trimmed("AWG_NODE_STATE_PATH") ?? (probe ? "/etc/awg-probe" : "/etc/awg-node");
 
         return new(
@@ -64,12 +69,12 @@ public sealed record NodeOptions(
             probe ? "awgprobe" : Trimmed("AWG_INTERFACE") ?? "awg0",
             probe ? Path.Combine(statePath, "awgprobe.conf") : Trimmed("AWG_INTERFACE_CONFIG_PATH") ?? "/etc/amnezia/amneziawg/awg0.conf",
             Trimmed("AWG_EGRESS_INTERFACE"),
-            TimeSpan.FromSeconds(ReadInt("AWG_POLL_INTERVAL_SECONDS", 20)),
+            TimeSpan.FromSeconds(ReadInt("AWG_POLL_INTERVAL_SECONDS", role == NotifierRole ? 5 : 20)),
             Trimmed("AWG_HEALTH_URL") ?? "http://127.0.0.1:8081",
             Trimmed("AWG_PUBLIC_IP"),
             ReadUrls("AWG_PUBLIC_IP_URLS"),
             TimeSpan.FromMinutes(ReadInt("AWG_PUBLIC_IP_REFRESH_MINUTES", 10)),
-            probe ? ProbeRole : NodeRole);
+            role);
     }
 
     /// <summary>An explicitly empty value switches discovery off; unset falls back to the defaults.</summary>

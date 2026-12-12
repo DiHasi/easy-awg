@@ -544,6 +544,16 @@ public sealed class Database(ControlOptions options, ILogger<Database> logger)
         CREATE INDEX IF NOT EXISTS ix_availability_checks_probe ON availability_checks (probe_id);
         CREATE INDEX IF NOT EXISTS ix_availability_checks_updated ON availability_checks (updated_at);
 
+        CREATE TABLE IF NOT EXISTS notification_queue (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created INTEGER NOT NULL,
+            available INTEGER NOT NULL,
+            receipt TEXT UNIQUE
+        );
+        CREATE INDEX IF NOT EXISTS ix_notification_ready ON notification_queue (available, id);
+
         CREATE TABLE IF NOT EXISTS events (
             id       INTEGER PRIMARY KEY AUTOINCREMENT,
             at       TEXT NOT NULL,

@@ -193,6 +193,7 @@ app.UseDemoGuard();
 app.MapAdminApi();
 app.MapAgentApi();
 app.MapProbeAgentApi();
+app.MapNotifierApi();
 app.MapPanelReplicationApi();
 
 // The Nuxt panel is a client-side app served from the same origin; unknown paths fall through

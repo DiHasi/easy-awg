@@ -106,7 +106,7 @@ async function testNotification() {
   busy.value = 'test'
   try {
     await api.post('/failover/test-notification')
-    toast.add({ title: 'Test notification sent', icon: 'i-lucide-check', color: 'success' })
+    toast.add({ title: 'Test requested. Check the destination for delivery.', icon: 'i-lucide-info', color: 'info' })
   } catch (error) {
     toast.add({ title: 'Could not send', description: describeError(error, ''), color: 'error', icon: 'i-lucide-circle-alert' })
   } finally {

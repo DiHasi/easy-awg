@@ -155,6 +155,8 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
 
     internal TimeSpan FailoverCooldown { get; init; }
 
+    internal string? NotifierToken { get; init; }
+
     internal string? PasskeyOrigin { get; init; }
 
     private readonly string _databasePath = Path.Combine(
@@ -169,6 +171,7 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<ControlOptions>();
+            var notifications = new NotificationOptions(null, null, null, NotifierToken);
             services.AddSingleton(new ControlOptions(
                 DatabasePath: _databasePath,
                 DefaultSubnet: "10.8.0.0/24",
@@ -197,7 +200,7 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
                     ProbeHandshakeTimeout: TimeSpan.FromSeconds(15),
                     ProbeCheckUrls: FailoverOptions.DefaultProbeCheckUrls,
                     ProbeTrafficTimeout: TimeSpan.FromSeconds(8)),
-                Notifications: new NotificationOptions(null, null, null),
+                Notifications: notifications,
                 Usage: new UsageOptions(UsageOptions.DefaultRetentionDays),
                 Availability: new AvailabilityOptions(AvailabilityOptions.DefaultRetentionDays),
                 // A token, so the scrape endpoint is exercised as it ships rather than only in
@@ -206,6 +209,10 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
                 Panel: _panel,
                 PasskeyOrigin: PasskeyOrigin));
 
+            services.RemoveAll<INotificationChannel>();
+            services.RemoveAll<NotificationQueue>();
+            services.RemoveAll<Notifier>();
+            services.AddNotifications(notifications);
             services.AddSingleton<INotificationChannel>(Notifications);
 
             services.RemoveAll<TimeProvider>();
