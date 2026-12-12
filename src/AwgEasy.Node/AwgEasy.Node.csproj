@@ -9,6 +9,8 @@
         <InvariantGlobalization>true</InvariantGlobalization>
         <!-- The agent ships to every node: keep it small and quick to start. -->
         <PublishAot>true</PublishAot>
+        <!-- GHSA-p3jp-9v83-76w9: keep the runtime and ILCompiler in sync on older SDKs. -->
+        <RuntimeFrameworkVersion Condition="$([MSBuild]::VersionLessThan('$(BundledNETCoreAppPackageVersion)', '10.0.14'))">10.0.14</RuntimeFrameworkVersion>
         <!-- The AOT invariant is load-bearing, so a regression has to break the
              build rather than reach a node. Listed codes instead of
              TreatWarningsAsErrors, which would also fail on a transitive package
