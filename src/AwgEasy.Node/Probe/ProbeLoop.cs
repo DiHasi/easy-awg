@@ -168,6 +168,11 @@ public sealed class ProbeLoop(
         }
 
         var report = new ProbeReport(AgentVersion.Current, DateTimeOffset.UtcNow, [.. results]);
+        // Even a scan with no targets must tell the panel the probe is still running.
+        if (results.Count == 0)
+        {
+            await controlPlane.ReportProbeAsync(identity, report, cancellationToken);
+        }
         status.RecordRound(assignment.ProbeId, report.Results);
 
         return TimeSpan.FromSeconds(Math.Clamp(assignment.IntervalSeconds, 10, 3600));

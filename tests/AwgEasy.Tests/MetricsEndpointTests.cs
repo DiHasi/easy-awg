@@ -105,6 +105,7 @@ public class MetricsEndpointTests(ControlPlaneFixture fixture) : FleetScenario(f
         var scrape = await ScrapeAsync();
         var labels = $"{{probe=\"metrics-vantage\",probe_id=\"{probe.NodeId}\",node=\"{node.Name}\",node_id=\"{node.Id}\"}}";
 
+        Assert.Contains($"awg_probe_online{{probe=\"metrics-vantage\",probe_id=\"{probe.NodeId}\"}} 1", scrape, StringComparison.Ordinal);
         Assert.Contains($"awg_probe_reachable{labels} 0", scrape, StringComparison.Ordinal);
         Assert.Contains($"awg_probe_handshake{labels} 1", scrape, StringComparison.Ordinal);
     }

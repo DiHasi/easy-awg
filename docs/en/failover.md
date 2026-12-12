@@ -149,6 +149,24 @@ Notifications go to a webhook (`AWG_NOTIFY_WEBHOOK_URL`, a JSON POST) and/or Tel
 silent or recovering, switches (including failback), and a failover that is stuck or refused.
 **Test** sends one.
 
+If Control cannot reach Telegram, run [awg-notifier on another host](notifier.md).
+
+### Probe connectivity
+
+The **Probes** card shows when the panel last received a report. A newly enrolled probe is
+`pending` until its first report. Any accepted report makes it `online`, even when every check
+failed. A probe with no targets sends an empty report. Upgrade the probe image to get this
+heartbeat on idle installations.
+
+After more than `AWG_PROBE_STALE_SECONDS` (default 300) without a report, measured from
+enrollment if necessary, the probe is `offline`. On the next monitor pass the active panel logs
+`probe.offline` and sends it through configured notification channels, including Telegram and
+webhook. The first pass that sees fresh reports sends `probe.recovered`. This works in manual
+mode too. A continuing outage is announced once per active panel run, including at startup.
+Revoked probes are excluded. Probe silence alone does not trigger a DNS switch.
+
+Prometheus exposes `awg_probe_online` for each non-revoked probe (1 online, 0 pending or offline).
+
 ## Every entry and exit address
 
 Open **Address checks** in a node's menu, on either the Nodes page or the overview. Entries are

@@ -23,6 +23,7 @@ public sealed class ProbeService(
     FleetService fleet,
     IAwgKeyGenerator keys,
     ControlOptions options,
+    TimeProvider clock,
     EventLog events)
 {
     public ProbeRecord? FindByAgentKey(string agentPublicKey) => probes.FindByAgentKey(agentPublicKey);
@@ -173,6 +174,7 @@ public sealed class ProbeService(
 
     public ProbeResponse[] Describe()
     {
+        var now = clock.GetUtcNow();
         var observations = probes.Observations(includeRevoked: true).ToLookup(observation => observation.ProbeId, StringComparer.Ordinal);
         return probes.List()
             .Select(probe => new ProbeResponse(
@@ -191,7 +193,8 @@ public sealed class ProbeService(
                     observation.LastReachableAt,
                     observation.LatencyMs,
                     observation.Detail,
-                    observation.Handshake))]))
+                    observation.Handshake))],
+                ProbeHealthEvaluator.Assess(probe, now, options.Failover.ProbeStaleAfter)))
             .ToArray();
     }
 }

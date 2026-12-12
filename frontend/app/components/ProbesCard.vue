@@ -13,6 +13,11 @@ const confirm = useConfirm()
 const { nodes, refresh } = useFleetState()
 
 const probes = ref<Probe[]>([])
+const healthColors = { online: 'success', offline: 'error', pending: 'warning', revoked: 'neutral' } as const
+const summary = computed(() => ['online', 'offline', 'pending']
+  .map(state => ({ state, count: probes.value.filter(probe => probe.health === state).length }))
+  .filter(({ state, count }) => count || state === 'online')
+  .map(({ state, count }) => `${count} ${state}`).join(' · '))
 const loaded = ref(false)
 const enrollOpen = ref(false)
 const busyId = ref<string | null>(null)
@@ -102,7 +107,7 @@ async function remove(probe: Probe) {
   <AppCard
     title="Probes"
     icon="i-lucide-radar"
-    :description="`${probes.filter(probe => !probe.revoked).length} watching · a real connection to every node, from where clients are`"
+    :description="summary"
   >
     <template #actions>
       <UButton
@@ -142,11 +147,18 @@ async function remove(probe: Probe) {
       >
         <header class="flex items-start gap-2">
           <div class="min-w-0 flex-1">
-            <h3 class="font-mono text-sm font-semibold text-highlighted">
+            <h3 class="flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-highlighted">
               {{ probe.name }}
+              <UBadge
+                :color="healthColors[probe.health]"
+                variant="subtle"
+                size="sm"
+              >
+                {{ probe.health }}
+              </UBadge>
             </h3>
             <p class="mt-0.5 truncate font-mono text-xs text-muted">
-              {{ probe.revoked ? 'revoked' : `reported ${relativeTime(probe.lastSeenAt)}` }}
+              {{ probe.lastSeenAt ? `reported ${relativeTime(probe.lastSeenAt)}` : 'No reports yet' }}
               <template v-if="probe.hostname">
                 · {{ probe.hostname }}
               </template>

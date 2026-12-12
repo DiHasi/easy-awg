@@ -39,6 +39,7 @@ public sealed class FailoverMonitor(
     // What each node looked like last round, so only changes are reported. Null until the first
     // round, which records the fleet as it finds it: a panel restart is not news.
     private Dictionary<string, string>? _states;
+    private readonly HashSet<string> _offlineProbes = new(StringComparer.Ordinal);
 
     // The last fleet-level alert, so a stuck or refused switch is announced once rather than every
     // round for as long as it lasts.
@@ -106,6 +107,7 @@ public sealed class FailoverMonitor(
             var panelState = panel.State;
             if (!panelState.IsActive)
             {
+                _offlineProbes.Clear();
                 _failback.Reset();
                 var standby = new FailoverDecision(
                     FailoverAction.None,
@@ -174,6 +176,7 @@ public sealed class FailoverMonitor(
             decision = await ActAsync(decision, mode, fleetNodes, scope.ServiceProvider, CanActivate, cancellationToken);
 
             LastRound = new FailoverRound(now, mode, decision, health);
+            await ReportProbeTransitionsAsync(clock.GetUtcNow(), cancellationToken);
             return LastRound;
 
             bool CanActivate(NodeRecord target)
@@ -300,6 +303,34 @@ public sealed class FailoverMonitor(
         }
 
         await SendAsync(new Notification(kind, title, decision.Message, decision.ActiveNodeId, DateTimeOffset.UtcNow), cancellationToken);
+    }
+
+    // An empty set on startup deliberately announces probes already silent at the first check.
+    private async Task ReportProbeTransitionsAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var active = probes.List().Where(probe => !probe.Revoked).ToDictionary(probe => probe.Id);
+        _offlineProbes.RemoveWhere(id => !active.ContainsKey(id));
+        foreach (var probe in active.Values)
+        {
+            var state = ProbeHealthEvaluator.Assess(probe, now, options.Failover.ProbeStaleAfter);
+            var offline = state == ProbeHealthEvaluator.Offline;
+            if (offline == _offlineProbes.Contains(probe.Id))
+            {
+                continue;
+            }
+
+            var kind = offline ? "probe.offline" : "probe.recovered";
+            var title = offline ? "Probe offline" : "Probe recovered";
+            var since = probe.LastSeenAt ?? probe.EnrolledAt;
+            var last = probe.LastSeenAt is null ? "No report since enrollment" : "Last report";
+            var message = offline
+                ? $"Probe '{probe.Name}' has been silent for {(long)(now - since).TotalSeconds} seconds. {last}: {since:u}."
+                : $"Probe '{probe.Name}' is reporting again.";
+            events.Record(kind, message);
+            if (offline) _offlineProbes.Add(probe.Id);
+            else _offlineProbes.Remove(probe.Id);
+            await SendAsync(new Notification(kind, title, message, null, now), cancellationToken);
+        }
     }
 
     /// <summary>

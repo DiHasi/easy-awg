@@ -44,6 +44,7 @@ public static class MetricsApi
             NodeRepository nodes,
             ClientRepository clients,
             ProbeRepository probes,
+            TimeProvider clock,
             FailoverMonitor monitor,
             PeerPresenceService presence) =>
         {
@@ -61,7 +62,8 @@ public static class MetricsApi
                     statusCode: StatusCodes.Status401Unauthorized);
             }
 
-            return Results.Text(Render(fleet, fleetRepository, nodes, clients, probes, monitor, presence), ContentType);
+            return Results.Text(Render(fleet, fleetRepository, nodes, clients, probes, monitor, presence,
+                clock.GetUtcNow(), options.Failover.ProbeStaleAfter), ContentType);
         }).AllowAnonymous();
     }
 
@@ -90,9 +92,10 @@ public static class MetricsApi
         ClientRepository clients,
         ProbeRepository probes,
         FailoverMonitor monitor,
-        PeerPresenceService presence)
+        PeerPresenceService presence,
+        DateTimeOffset now,
+        TimeSpan probeStaleAfter)
     {
-        var now = DateTimeOffset.UtcNow;
         var current = fleet.Current;
         var fleetNodes = nodes.List();
         var health = monitor.Assess(fleetNodes, now);
@@ -176,6 +179,14 @@ public static class MetricsApi
         }
 
         var fleetProbes = probes.List();
+        Family(text, "awg_probe_online", "gauge", "1 when a non-revoked probe has reported within the timeout.");
+        foreach (var probe in fleetProbes.Where(probe => !probe.Revoked))
+        {
+            var probeHealth = ProbeHealthEvaluator.Assess(probe, now, probeStaleAfter);
+            Sample(text, "awg_probe_online", probeHealth == ProbeHealthEvaluator.Online ? 1 : 0,
+                ("probe", probe.Name), ("probe_id", probe.Id));
+        }
+
 
         Family(text, "awg_probe_report_timestamp_seconds", "gauge", "When each probe last reported a round. 0 before its first.");
         foreach (var probe in fleetProbes)

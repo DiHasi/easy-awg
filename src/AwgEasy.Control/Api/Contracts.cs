@@ -392,7 +392,8 @@ public sealed record ProbeResponse(
     DateTimeOffset? LastSeenAt,
     bool Revoked,
     DateTimeOffset EnrolledAt,
-    ProbeResultResponse[] Results);
+    ProbeResultResponse[] Results,
+    string Health);
 
 /// <summary>
 /// The state of manual failover: which node the record points at, and whether the world agrees.

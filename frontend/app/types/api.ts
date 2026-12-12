@@ -453,6 +453,7 @@ export type ProbeResult = {
 }
 
 export type Probe = {
+  health: 'online' | 'offline' | 'pending' | 'revoked'
   id: string
   name: string
   hostname?: string | null
