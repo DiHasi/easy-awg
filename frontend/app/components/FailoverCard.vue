@@ -13,6 +13,7 @@ const { nodes, refresh } = useFleetState()
 
 const status = ref<FailoverStatus | null>(null)
 const busy = ref<'mode' | 'failback' | 'evaluate' | 'test' | null>(null)
+const notifierInstallOpen = ref(false)
 
 async function load() {
   try {
@@ -235,7 +236,13 @@ async function testNotification() {
             class="text-muted"
           >none configured</span>
         </SpecItem>
+        <SpecItem label="Remote notifier">
+          <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-terminal" @click="notifierInstallOpen = true">
+            Install
+          </UButton>
+        </SpecItem>
       </dl>
+      <NotifierInstallModal v-model:open="notifierInstallOpen" />
 
       <UAlert
         v-if="!status.providerConfigured"

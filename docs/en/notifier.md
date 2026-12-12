@@ -16,21 +16,30 @@ or node enrollment. It can read alert text, including names and addresses, and a
 
 ## On the sender
 
-Run these commands from the same project revision. You can build elsewhere and load the
-image on the sender. Make sure the image supports `AWG_ROLE=notifier`.
+Install Docker on the sender and create a protected environment file.
 
 ```sh
-docker build -f docker/node.Dockerfile -t awg-node:local .
 umask 077
-cp -n .env.notifier.example .env.notifier
+mkdir -p ~/awg-notifier
+cd ~/awg-notifier
+touch notifier.env
+chmod 600 notifier.env
+nano notifier.env
 ```
 
-Add `AWG_NODE_IMAGE=awg-node:local` to `.env.notifier`. Fill in `AWG_CONTROL_URL`
-(e.g. `https://panel.example.com`), the same `AWG_NOTIFIER_TOKEN`, bot token and chat ID.
+Fill in the file with the panel URL, shared secret, bot token and chat ID:
+
+```env
+AWG_CONTROL_URL=https://panel.example.com
+AWG_NOTIFIER_TOKEN=panel_shared_secret
+AWG_NOTIFY_TELEGRAM_BOT_TOKEN=bot_token
+AWG_NOTIFY_TELEGRAM_CHAT_ID=chat_id
+```
+
 Keep the secret separate from VPN enrollment tokens. Rotate it on both sides if exposed.
 
 ```sh
-docker compose --env-file .env.notifier -f compose.notifier.yaml up -d
+docker run -d --name awg-notifier --restart unless-stopped --user 1654:1654 --cap-drop ALL --security-opt no-new-privileges:true --env-file ./notifier.env -e AWG_ROLE=notifier dihasi/awg-node:1.20.0
 docker logs -f awg-notifier
 ```
 

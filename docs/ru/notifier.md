@@ -17,22 +17,31 @@
 
 ## На сервере отправителя
 
-Из корня той же версии проекта выполните команды ниже. Сборку образа можно перенести на
-отдельную машину и загрузить готовый образ на сервер. Убедитесь, что образ поддерживает
-`AWG_ROLE=notifier`.
+Установите Docker на сервере. Создайте защищённый файл окружения и заполните его
+адресом панели, общим секретом, токеном бота и ID чата.
 
 ```sh
-docker build -f docker/node.Dockerfile -t awg-node:local .
 umask 077
-cp -n .env.notifier.example .env.notifier
+mkdir -p ~/awg-notifier
+cd ~/awg-notifier
+touch notifier.env
+chmod 600 notifier.env
+nano notifier.env
 ```
 
-В `.env.notifier` добавьте `AWG_NODE_IMAGE=awg-node:local`. Заполните `AWG_CONTROL_URL`
-(например, `https://panel.example.com`), тот же `AWG_NOTIFIER_TOKEN`, токен бота и ID чата.
+Содержимое файла:
+
+```env
+AWG_CONTROL_URL=https://panel.example.com
+AWG_NOTIFIER_TOKEN=общий_секрет_панели
+AWG_NOTIFY_TELEGRAM_BOT_TOKEN=токен_бота
+AWG_NOTIFY_TELEGRAM_CHAT_ID=id_чата
+```
+
 Не используйте токен регистрации VPN-ноды. При утечке замените общий секрет на обеих сторонах.
 
 ```sh
-docker compose --env-file .env.notifier -f compose.notifier.yaml up -d
+docker run -d --name awg-notifier --restart unless-stopped --user 1654:1654 --cap-drop ALL --security-opt no-new-privileges:true --env-file ./notifier.env -e AWG_ROLE=notifier dihasi/awg-node:1.20.0
 docker logs -f awg-notifier
 ```
 
