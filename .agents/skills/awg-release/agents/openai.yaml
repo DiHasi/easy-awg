@@ -1,0 +1,4 @@
+interface:
+  display_name: "Релиз AWG Easy"
+  short_description: "Ревью коммитов, проверка тегов и релиз Git и Docker"
+  default_prompt: "Используй $awg-release для проверки изменений и публикации релиза в Git и Docker Hub."
