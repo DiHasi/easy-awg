@@ -61,7 +61,10 @@ export function useControlApi() {
     }),
     postRaw: <T>(path: string, body: string) => request<T>(path, { method: 'POST', body }),
     put: <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
-    del: <T>(path: string) => request<T>(path, { method: 'DELETE' })
+    del: <T>(path: string, body?: unknown) => request<T>(path, {
+      method: 'DELETE',
+      body: body === undefined ? undefined : JSON.stringify(body)
+    })
   }
 }
 

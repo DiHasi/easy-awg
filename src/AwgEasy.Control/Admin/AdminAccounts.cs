@@ -102,7 +102,7 @@ public sealed class AdminAccounts(Database database, EventLog events, ILogger<Ad
     /// <summary>
     /// Replaces an account's password with a fresh salt and hash.
     ///
-    /// Nothing else about the row changes, and no session is torn down: the cookie carries a name
+    /// Also revokes any passkeys registered with the previous password. The cookie carries a name
     /// rather than anything derived from the password, so a sign-in that was already open stays
     /// open. That is the honest consequence of a session cookie and worth stating rather than
     /// hiding, because it is what an operator rotating a password after a compromise needs to
@@ -111,16 +111,25 @@ public sealed class AdminAccounts(Database database, EventLog events, ILogger<Ad
     /// <returns>False when there is no such account.</returns>
     public bool ChangePassword(string username, string password, string? actor = null)
     {
+        var hash = HashPassword(password);
         using var connection = database.Open();
+        using var transaction = connection.BeginTransaction();
         using var command = connection.Sql(
             "UPDATE admins SET password_hash = $hash WHERE username = $username COLLATE NOCASE",
-            ("$hash", HashPassword(password)),
+            ("$hash", hash),
             ("$username", username));
+        command.Transaction = transaction;
 
         if (command.ExecuteNonQuery() == 0)
         {
             return false;
         }
+
+        using var revoke = connection.Sql("DELETE FROM admin_passkeys WHERE username = $username", ("$username", username));
+        revoke.Transaction = transaction;
+        revoke.ExecuteNonQuery();
+        PasskeyRepository.PruneCounters(connection, transaction);
+        transaction.Commit();
 
         events.Record(
             "admin.password_changed",
@@ -141,14 +150,19 @@ public sealed class AdminAccounts(Database database, EventLog events, ILogger<Ad
     public bool Delete(string username, string? actor = null)
     {
         using var connection = database.Open();
+        using var transaction = connection.BeginTransaction();
         using var command = connection.Sql(
             "DELETE FROM admins WHERE username = $username COLLATE NOCASE",
             ("$username", username));
+        command.Transaction = transaction;
 
         if (command.ExecuteNonQuery() == 0)
         {
             return false;
         }
+
+        PasskeyRepository.PruneCounters(connection, transaction);
+        transaction.Commit();
 
         events.Record("admin.deleted", $"Admin account '{username}' deleted.", actor: actor);
         logger.LogInformation("Deleted account {Username}.", username);
@@ -225,7 +239,7 @@ public sealed class AdminAccounts(Database database, EventLog events, ILogger<Ad
         return $"pbkdf2-sha256${Iterations.ToString(CultureInfo.InvariantCulture)}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 
-    private static bool VerifyPassword(string password, string stored)
+    internal static bool VerifyPassword(string password, string stored)
     {
         var parts = stored.Split('$');
         if (parts.Length != 4 || parts[0] != "pbkdf2-sha256"

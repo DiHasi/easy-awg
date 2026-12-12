@@ -667,12 +667,13 @@ internal sealed class PanelPair : IAsyncDisposable
 
     public HttpClient StandbyAdmin { get; }
 
-    public static async Task<PanelPair> CreateAsync(string? recordName = null, string[]? witnessUrls = null)
+    public static async Task<PanelPair> CreateAsync(
+        string? recordName = null, string[]? witnessUrls = null, string? passkeyOrigin = null)
     {
         var standbyHandler = new LateHandler();
         var active = new ControlPlaneFixture(
             TestPanelOptions.Active(recordName: recordName, witnessUrls: witnessUrls),
-            standbyHandler.Resolve);
+            standbyHandler.Resolve) { PasskeyOrigin = passkeyOrigin };
 
         var activeAdmin = await active.CreateAdminClientAsync();
 
@@ -682,7 +683,7 @@ internal sealed class PanelPair : IAsyncDisposable
 
         var standby = new ControlPlaneFixture(
             TestPanelOptions.Standby(token: token.Token, witnessUrls: witnessUrls) with { DnsRecordName = recordName },
-            () => active.Server.CreateHandler());
+            () => active.Server.CreateHandler()) { PasskeyOrigin = passkeyOrigin };
 
         var standbyAdmin = await standby.CreateAdminClientAsync();
         standbyHandler.Factory = () => standby.Server.CreateHandler();

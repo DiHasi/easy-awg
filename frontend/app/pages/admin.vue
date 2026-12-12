@@ -37,6 +37,7 @@ const createAdminOpen = ref(false)
 const newAdmin = reactive({ username: '', password: '' })
 
 const passwordOpen = ref(false)
+const passwordChanges = ref(0)
 const passwordForm = reactive({ current: '', next: '', repeat: '' })
 
 // Which account's password is being reset by another operator, or null while nobody's is.
@@ -86,6 +87,7 @@ async function changeOwnPassword() {
 
   try {
     await api.post('/admins/password', { currentPassword: passwordForm.current, newPassword: passwordForm.next })
+    passwordChanges.value++
     passwordOpen.value = false
     passwordForm.current = ''
     passwordForm.next = ''
@@ -776,6 +778,8 @@ onMounted(() => {
       </p>
     </AppCard>
 
+    <AdminPasskeys :password-changes="passwordChanges" />
+
     <UModal
       v-model:open="createAdminOpen"
       title="Add an operator"
@@ -826,7 +830,7 @@ onMounted(() => {
     <UModal
       v-model:open="passwordOpen"
       title="Change my password"
-      description="The current password is required: a session on its own is not proof of knowing it."
+      description="Enter your current password to continue. Changing it revokes all your passkeys. Open sessions stay signed in."
     >
       <template #body>
         <div class="flex flex-col gap-4">
@@ -882,7 +886,7 @@ onMounted(() => {
     <UModal
       :open="resetTarget !== null"
       :title="`Reset the password for ${resetTarget?.username ?? ''}`"
-      description="Set a new one and hand it over. Their old password stops working at once; a session they already have stays open until it expires."
+      description="Set a new password and hand it over. Resetting revokes all their passkeys. Open sessions stay signed in."
       @update:open="(open: boolean) => !open && (resetTarget = null)"
     >
       <template #body>

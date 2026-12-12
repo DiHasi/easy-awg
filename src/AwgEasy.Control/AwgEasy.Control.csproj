@@ -21,6 +21,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Fido2" Version="4.3.3" />
         <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.7" />
         <!--
             Microsoft.Data.Sqlite 10.0.7 still pulls the 2.1.11 native bundle, which carries

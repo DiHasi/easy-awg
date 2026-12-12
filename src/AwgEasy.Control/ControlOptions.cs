@@ -20,7 +20,8 @@ public sealed record ControlOptions(
     UsageOptions Usage,
     AvailabilityOptions Availability,
     MetricsOptions Metrics,
-    PanelOptions Panel)
+    PanelOptions Panel,
+    string? PasskeyOrigin = null)
 {
     public static ControlOptions FromEnvironment()
         => new(
@@ -42,7 +43,8 @@ public sealed record ControlOptions(
             UsageOptions.FromEnvironment(),
             AvailabilityOptions.FromEnvironment(),
             MetricsOptions.FromEnvironment(Value),
-            PanelOptions.FromEnvironment(Value, ReadInt));
+            PanelOptions.FromEnvironment(Value, ReadInt),
+            Value("AWG_PASSKEY_ORIGIN"));
 
     /// <summary>
     /// Settings that have no safe default. AWG_ENDPOINT_HOST in particular is written into every
@@ -57,7 +59,9 @@ public sealed record ControlOptions(
                 + "and it goes into every client config. Set it and restart.";
         }
 
-        return Panel.Validate();
+        return PasskeyOrigin is not null && PasskeySite.Parse(PasskeyOrigin) is null
+            ? "AWG_PASSKEY_ORIGIN must be an HTTPS origin with a DNS hostname and no path, query, or fragment."
+            : Panel.Validate();
     }
 
     private static string? Value(string key)

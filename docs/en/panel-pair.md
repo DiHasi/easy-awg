@@ -58,6 +58,14 @@ old panel until you repoint them - and that costs you the fleet's *management*, 
 nodes are fail-static, so a node that cannot reach a panel re-applies its cached bundle and keeps
 serving indefinitely. The panel says so after a switch rather than claiming more than it did.
 
+## Passkey sign-in across a switch
+
+Upgrade both panels before enabling passkeys. Set `AWG_PASSKEY_ORIGIN` to the same browser-facing
+HTTPS address on both panels, and route that address to the panel in charge. For DNS switching,
+it can use the hostname in `AWG_PANEL_DNS_RECORD_NAME`. Each panel keeps its own `AWG_PANEL_URL`
+for peer traffic. The standby can accept a key at the shared address after it has replicated the
+key. If the panel changes while the system sign-in prompt is open, start sign-in again.
+
 ## Letting the standby take over by itself
 
 Off until you arm it, under the same switch on the card, and it is more reluctant than node

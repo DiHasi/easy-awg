@@ -17,6 +17,7 @@ public static class AdminApi
         // Anonymous, deliberately and exhaustively.
         api.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok"))).AllowAnonymous();
         api.MapAuth();
+        api.MapPasskeyAuth();
         api.MapShares();
         // Scraped by a monitoring system, which has no session to carry. It is off until
         // AWG_METRICS_TOKEN is set, and it checks that token itself - the only route here that
@@ -37,5 +38,6 @@ public static class AdminApi
         admin.MapProbes();
         admin.MapPanel();
         admin.MapAdmins();
+        admin.MapPasskeyManagement();
     }
 }

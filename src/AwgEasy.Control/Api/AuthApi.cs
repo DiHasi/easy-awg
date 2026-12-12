@@ -60,12 +60,7 @@ public static class AuthApi
 
             throttle.RecordSuccess(request.Username, address);
 
-            var identity = new ClaimsIdentity(
-                [new Claim(ClaimTypes.Name, request.Username)],
-                CookieAuthenticationDefaults.AuthenticationScheme);
-
-            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-            events.Record("admin.login", $"Admin {request.Username} signed in.", actor: request.Username);
+            await SignInAsync(context, events, request.Username);
             return Results.Ok(new HealthResponse("ok"));
         }).AllowAnonymous();
 
@@ -81,6 +76,16 @@ public static class AuthApi
         api.MapGet("/auth/me", (HttpContext context) => context.User.Identity?.IsAuthenticated == true
             ? Results.Ok(new SessionResponse(context.User.Identity.Name ?? "admin", context.IsDemo()))
             : Results.Unauthorized()).AllowAnonymous();
+    }
+
+    internal static async Task SignInAsync(HttpContext context, EventLog events, string username, bool passkey = false)
+    {
+        var identity = new ClaimsIdentity(
+            [new Claim(ClaimTypes.Name, username)],
+            CookieAuthenticationDefaults.AuthenticationScheme);
+        await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+        events.Record("admin.login", passkey ? $"Admin {username} signed in with a passkey." : $"Admin {username} signed in.",
+            actor: username);
     }
 
     /// <summary>

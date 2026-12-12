@@ -25,6 +25,7 @@ services:
       # Creates the first admin on an empty database. Remove once the account exists.
       AWG_ADMIN_USER: "${AWG_ADMIN_USER:-}"
       AWG_ADMIN_PASSWORD: "${AWG_ADMIN_PASSWORD:-}"
+      AWG_PASSKEY_ORIGIN: "${AWG_PASSKEY_ORIGIN:-}"
       # The read-only demo account, for showing somebody the panel without showing them the
       # fleet: it reads every page an operator reads, with every name, address and key replaced
       # on the way out, and is refused every write. Unset leaves it off.

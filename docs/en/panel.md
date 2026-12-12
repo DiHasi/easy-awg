@@ -137,6 +137,12 @@ the session it already had. The account you are signed in with cannot be removed
 what stops the panel from ending up with no operator at all. The rules, and what a password change
 does not do, are under [operator accounts](security.md#operator-accounts).
 
+**Passkeys** appears in Settings when `AWG_PASSKEY_ORIGIN` is configured and you open that HTTPS
+address. Select **Add passkey**, give it a name, enter your current password, and confirm on your
+device. At the next sign-in, choose **Sign in with a passkey**. Your device may use a fingerprint,
+face recognition, or a PIN. You can still sign in with your password and remove a lost key from
+Settings.
+
 ## Log
 
 An audit trail of who changed what and which nodes fetched configuration. It is each panel's own

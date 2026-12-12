@@ -49,7 +49,7 @@ public sealed record SignedPanelPayload(string Payload, string Signature, string
 /// <summary>What a standby must agree with the active about before it will apply anything.</summary>
 public static class PanelSchema
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     /// <summary>
     /// The oldest payload this build will apply. A pair is upgraded one panel at a time and the
@@ -256,7 +256,16 @@ public sealed record PanelProbeConfigRow(
 /// snapshot cannot lose a flag the active does not have - the column arrived with it. A pair is
 /// upgraded active-first, which is the order that makes that true.
 /// </param>
-public sealed record PanelAdminRow(string Username, string PasswordHash, DateTimeOffset CreatedAt, bool IsDemo = false);
+public sealed record PanelAdminRow(
+    string Username,
+    string PasswordHash,
+    DateTimeOffset CreatedAt,
+    bool IsDemo = false,
+    string? PasskeyUserHandle = null,
+    PanelPasskeyRow[]? Passkeys = null);
+
+public sealed record PanelPasskeyRow(
+    string CredentialId, byte[] PublicKey, string Origin, string Name, long SignCount, DateTimeOffset CreatedAt);
 
 /// <summary>Enrollment tokens travel too, so a token issued moments before a switch is still good
 /// on the panel that took over.</summary>

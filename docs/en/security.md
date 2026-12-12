@@ -50,6 +50,9 @@ SQLite on the host by hand.
   knowing it, and taking the account over is exactly what a stolen cookie must not be able to do.
 - **Another operator can reset a password without it,** which is the reason to create a second
   account before you need one: somebody who has lost their password has nothing left to present.
+- **Changing or resetting a password revokes the account's passkeys.** Adding or removing a
+  passkey requires the current password. The panel stores public keys, while device verification
+  takes place on the device.
 - **No password change signs anybody out.** The cookie carries a name, not anything derived from
   the password, so every session that was open stays open - the one you changed it from included.
   A changed password stops a new sign-in; a cookie already stolen keeps working until it expires,

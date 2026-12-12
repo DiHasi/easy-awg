@@ -106,11 +106,7 @@ public sealed class PanelSnapshotRepository(Database database)
                 reader.GetString("client_id"),
                 reader.GetBoolean("revoked"),
                 reader.GetTimestamp("enrolled_at")))],
-            [..Query(connection, "SELECT * FROM admins ORDER BY id", reader => new PanelAdminRow(
-                reader.GetString("username"),
-                reader.GetString("password_hash"),
-                reader.GetTimestamp("created_at"),
-                reader.GetBoolean("is_demo")))],
+            ReadAdmins(connection),
             [..Query(connection, "SELECT * FROM enrollment_tokens ORDER BY created_at", reader => new PanelTokenRow(
                 reader.GetString("token_hash"),
                 reader.GetString("node_name"),
@@ -416,16 +412,38 @@ public sealed class PanelSnapshotRepository(Database database)
         if (snapshot.Admins.Length > 0)
         {
             ReplaceAll(connection, transaction, "admins", snapshot.Admins,
-                "INSERT INTO admins (username, password_hash, is_demo, created_at) VALUES ($username, $hash, $demo, $createdAt)",
+                """
+                INSERT INTO admins (username, password_hash, is_demo, created_at, passkey_user_handle)
+                VALUES ($username, $hash, $demo, $createdAt, $handle)
+                """,
                 row =>
                 [
                     ("$username", row.Username), ("$hash", row.PasswordHash),
                     // Replicated like the password hash, because an account's privileges are part
                     // of what the fleet runs on: a promoted standby that read the demo account as
                     // a full one would hand it the fleet.
-                    ("$demo", row.IsDemo), ("$createdAt", row.CreatedAt.ToStorage())
+                    ("$demo", row.IsDemo), ("$createdAt", row.CreatedAt.ToStorage()),
+                    ("$handle", snapshot.SchemaVersion >= 2 ? row.PasskeyUserHandle : null)
                 ]);
         }
+
+        if (snapshot.SchemaVersion < 2)
+        {
+            Execute(connection, transaction, "DELETE FROM admin_passkeys");
+        }
+        else
+        {
+            foreach (var admin in snapshot.Admins.Where(row => !row.IsDemo && row.PasskeyUserHandle is not null))
+            {
+                foreach (var key in admin.Passkeys ?? [])
+                {
+                    Execute(connection, transaction, PasskeyRepository.InsertSql,
+                        PasskeyRepository.Bind(admin.Username, key));
+                }
+            }
+        }
+
+        Execute(connection, transaction, PasskeyRepository.PruneCountersSql);
 
         ReplaceAll(connection, transaction, "enrollment_tokens", snapshot.Tokens,
             """
@@ -763,6 +781,27 @@ public sealed class PanelSnapshotRepository(Database database)
             reader.GetTimestamp("created_at"),
             reader.GetTimestamp("updated_at"),
             reader.GetBoolean("auto_failback"));
+    }
+
+    private static PanelAdminRow[] ReadAdmins(SqliteConnection connection)
+    {
+        var rows = Query(connection,
+            """
+            SELECT a.username, a.password_hash, a.created_at AS admin_created_at, a.is_demo, a.passkey_user_handle,
+                   k.*
+            FROM admins AS a LEFT JOIN admin_passkeys AS k ON k.username = a.username
+            ORDER BY a.id, k.credential_id
+            """,
+            reader => (
+                Admin: new PanelAdminRow(
+                    reader.GetString(0), reader.GetString("password_hash"), reader.GetTimestamp("admin_created_at"),
+                    reader.GetBoolean("is_demo"), reader.GetStringOrNull("passkey_user_handle")),
+                Key: reader.GetStringOrNull("credential_id") is not null ? PasskeyRepository.Read(reader) : null));
+
+        return [..rows.GroupBy(row => row.Admin).Select(group => group.Key with
+        {
+            Passkeys = [..group.Select(row => row.Key).OfType<PanelPasskeyRow>()]
+        })];
     }
 
     private static IEnumerable<T> Query<T>(

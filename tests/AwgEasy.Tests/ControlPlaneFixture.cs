@@ -155,6 +155,8 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
 
     internal TimeSpan FailoverCooldown { get; init; }
 
+    internal string? PasskeyOrigin { get; init; }
+
     private readonly string _databasePath = Path.Combine(
         Path.GetTempPath(),
         "awg-tests",
@@ -201,7 +203,8 @@ public sealed class ControlPlaneFixture : WebApplicationFactory<ControlPlaneEntr
                 // A token, so the scrape endpoint is exercised as it ships rather than only in
                 // its disabled state.
                 Metrics: new MetricsOptions(MetricsToken),
-                Panel: _panel));
+                Panel: _panel,
+                PasskeyOrigin: PasskeyOrigin));
 
             services.AddSingleton<INotificationChannel>(Notifications);
 

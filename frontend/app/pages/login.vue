@@ -2,12 +2,19 @@
 definePageMeta({ layout: false })
 
 const route = useRoute()
-const { login } = useSession()
+const { login, refresh } = useSession()
+const { available: passkeysAvailable, browserSupported, signIn: signInWithPasskey } = usePasskeys()
 
 const username = ref('')
 const password = ref('')
 const submitting = ref(false)
+const usingPasskey = ref(false)
 const errorMessage = ref<string | null>(null)
+
+async function afterLogin() {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+  await navigateTo(redirect)
+}
 
 async function submit() {
   if (!username.value || !password.value) {
@@ -20,14 +27,29 @@ async function submit() {
 
   try {
     await login(username.value, password.value)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    await navigateTo(redirect)
+    await afterLogin()
   } catch {
     // Deliberately vague: distinguishing "no such user" from "wrong password" only helps
     // someone probing for valid usernames.
     errorMessage.value = 'Those credentials were not accepted.'
   } finally {
     submitting.value = false
+  }
+}
+
+async function submitPasskey() {
+  usingPasskey.value = true
+  errorMessage.value = null
+  try {
+    await signInWithPasskey()
+    await refresh()
+    await afterLogin()
+  } catch (error) {
+    if (!isPasskeyPromptDismissed(error)) {
+      errorMessage.value = 'Passkey sign-in failed. Try again or sign in with your password.'
+    }
+  } finally {
+    usingPasskey.value = false
   }
 }
 
@@ -89,10 +111,25 @@ useHead({ title: 'Sign in · AWG Easy' })
             type="submit"
             block
             :loading="submitting"
+            :disabled="usingPasskey"
           >
             Sign in
           </UButton>
         </form>
+        <UButton
+          v-if="passkeysAvailable && browserSupported"
+          class="mt-3"
+          type="button"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-fingerprint"
+          block
+          :loading="usingPasskey"
+          :disabled="submitting"
+          @click="submitPasskey"
+        >
+          Sign in with a passkey
+        </UButton>
       </section>
     </div>
   </div>

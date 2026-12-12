@@ -115,6 +115,7 @@ public sealed class Database(ControlOptions options, ILogger<Database> logger)
         // predates this column was created as a full one, and reading an unknown flag as "demo"
         // would lock an existing operator out of their own panel.
         EnsureColumn(connection, "admins", "is_demo", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(connection, "admins", "passkey_user_handle", "TEXT NULL");
 
         // The revision the identity last changed at, which is what separates "behind by one added
         // peer" from "running the previous key pair". Zero is the honest start and needs no
@@ -419,6 +420,23 @@ public sealed class Database(ControlOptions options, ILogger<Database> logger)
             created_at    TEXT NOT NULL
         );
         CREATE UNIQUE INDEX IF NOT EXISTS ux_admins_username ON admins (username COLLATE NOCASE);
+
+        CREATE TABLE IF NOT EXISTS admin_passkeys (
+            credential_id TEXT PRIMARY KEY NOT NULL,
+            username      TEXT NOT NULL COLLATE NOCASE REFERENCES admins (username) ON DELETE CASCADE,
+            public_key    BLOB NOT NULL,
+            origin        TEXT NOT NULL,
+            name          TEXT NOT NULL,
+            sign_count    INTEGER NOT NULL,
+            created_at    TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_admin_passkeys_username ON admin_passkeys (username);
+
+        -- Local observations survive snapshot replacement. The snapshot prunes deleted keys.
+        CREATE TABLE IF NOT EXISTS local_passkey_counters (
+            credential_id TEXT PRIMARY KEY NOT NULL,
+            sign_count    INTEGER NOT NULL
+        );
 
         CREATE TABLE IF NOT EXISTS peer_stats (
             node_id             TEXT    NOT NULL,

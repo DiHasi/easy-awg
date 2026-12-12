@@ -88,6 +88,9 @@ builder.Services.AddSingleton<FleetRotationService>();
 // a backup that drew it again would be a second answer to drift from the first.
 builder.Services.AddSingleton<FleetBackupService>();
 builder.Services.AddSingleton<AdminAccounts>();
+builder.Services.AddSingleton<PasskeySite>();
+builder.Services.AddSingleton<PasskeyAttempts>();
+builder.Services.AddSingleton<PasskeyRepository>();
 // How many wrong passwords the sign-in endpoint will look at. In memory, so a singleton is the
 // whole of it: the counters are this process's, which is what keeps a lockout from outliving a
 // restart and becoming a way to shut an operator out of their own panel.
